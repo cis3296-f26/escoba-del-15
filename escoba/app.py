@@ -88,7 +88,7 @@ class App:
 
                 if event.type == pygame.KEYDOWN:
                     for bound in ctx.binds.inputs(event.key):
-                        if bound.action == Action.QUIT:
+                        if bound.action == Action.QUIT and not self.scene.handles_escape:
                             self._running = False
                             break
                         self.set_scene(self.scene.handle_input(bound))

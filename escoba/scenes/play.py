@@ -59,6 +59,8 @@ class ZoneFocus:
         self.index = index
 
 class PlayScene(Scene):
+    handles_escape = True
+
     def __init__(self, ctx, game=None):
         super().__init__(ctx)
         self.game = game if game is not None else new_game(ctx.players)
@@ -206,6 +208,12 @@ class PlayScene(Scene):
         return []
 
     def handle_input(self, bound: Input):
+        # Esc steps back: clear the selection first, otherwise pause
+        if bound.action == Action.QUIT:
+            if self.hand_i is None and not self.table_sel:
+                from escoba.scenes.overlays import PauseScene
+                return PauseScene(self)
+            bound = Input(Action.CANCEL)
         if self.is_cpu_turn():
             return None
 
@@ -224,6 +232,11 @@ class PlayScene(Scene):
             self.sync()
             return None
 
+        if bound.action == Action.CANCEL:
+            self.hand_i = None
+            self.table_sel = set()
+            self.sync()
+            return None
         if bound.action == Action.DISCARD:
             return self.try_discard()
         if bound.action == Action.CAPTURE:

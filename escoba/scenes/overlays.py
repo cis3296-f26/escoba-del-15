@@ -74,6 +74,30 @@ class RoundOverScene(Scene):
     def draw(self, surface, dt):
         _draw_over_play(self, surface, dt)
 
+class PauseScene(Scene):
+    def __init__(self, play):
+        super().__init__(play.ctx)
+        self.play = play
+        ctx = play.ctx
+        self.add_overlay(
+            ctx.text("pause_title"),
+            [ctx.text("pause_line")],
+            [(ctx.text("pause_resume"), Action.CANCEL),
+             (ctx.text("pause_menu"), Action.SELECT),
+             (ctx.text("pause_quit"), Action.QUIT)])
+
+    def on_input(self, bound: Input):
+        if bound.action == Action.CANCEL:
+            return self.play
+        if bound.action == Action.SELECT:
+            return MenuScene(self.ctx)
+        if bound.action == Action.QUIT:
+            pygame.event.post(pygame.event.Event(pygame.QUIT))
+        return None
+
+    def draw(self, surface, dt):
+        _draw_over_play(self, surface, dt)
+
 class GameOverScene(Scene):
     def __init__(self, play, result: GameResult):
         super().__init__(play.ctx)

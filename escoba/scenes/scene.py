@@ -17,6 +17,8 @@ _MOVE = {
 
 class Scene:
     bg = Color.OLIVE
+    # True: Esc goes to handle_input (back / pause) instead of quitting the app
+    handles_escape = False
 
     def __init__(self, ctx):
         self.ctx = ctx
