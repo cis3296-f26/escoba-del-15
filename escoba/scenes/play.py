@@ -128,11 +128,10 @@ class PlayScene(Scene):
             capture_on=self.legal_capture() is not None,
             show_buttons=not self.is_cpu_turn()))
 
-    def show_toast(self, name, escoba):
+    def show_toast(self, key, name, color=Color.WHITE):
         # one at a time: a newer move replaces the label still on screen
         if self.toast:
             self.elements.remove(self.toast)
-        key, color = ("toast_escoba", Color.YELLOW) if escoba else ("toast_capture", Color.WHITE)
         x, y, _, _ = table_layout(self.ctx.surface)
         self.toast = Toast(self.ctx.text(key, name=name), (x, y - 30), color)
         self.add(self.toast)
@@ -141,8 +140,12 @@ class PlayScene(Scene):
         self.clear_selection()
         player = self.game.players[self.game.turn]
         play_card(self.game, card, capture)
-        if capture:
-            self.show_toast(player.name, escoba=not self.game.table)
+        if capture and not self.game.table:
+            self.show_toast("toast_escoba", player.name, Color.YELLOW)
+        elif capture:
+            self.show_toast("toast_capture", player.name)
+        elif player.is_cpu:
+            self.show_toast("toast_discard", player.name)
         result = end_turn(self.game)
         self.sync()
 
