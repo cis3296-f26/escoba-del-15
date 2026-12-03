@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -16,13 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          python-version: "3.12"
       - run: uv run --with-requirements requirements.txt pytest
-      - run: uv run --with-requirements requirements.txt pyinstaller --onefile --windowed --name escoba-${{ runner.os }} --paths . --add-data "escoba/assets:escoba/assets" escoba/__main__.py
+      - run: uv run --with-requirements requirements.txt pyinstaller --windowed --name escoba --add-data "escoba/assets:escoba/assets" escoba/__main__.py
+      # Archives keep the executable bit that a bare download loses.
+      - shell: bash
+        run: |
+          name=escoba-${{ github.ref_name }}-${{ runner.os }}
+          case "${{ runner.os }}" in
+            macOS)   ditto -c -k --keepParent dist/escoba.app "$name.zip" ;;
+            Windows) 7z a "$name.zip" ./dist/escoba ;;
+            Linux)   tar -czf "$name.tar.gz" -C dist escoba ;;
+          esac
       - uses: softprops/action-gh-release@v3
         with:
-          files: dist/escoba-*
-          fail_on_unmatched_files: true
+          files: escoba-*
+          body_path: .github/release-notes.md
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
