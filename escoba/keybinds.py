@@ -14,7 +14,8 @@ _BIND_INPUTS = {
     "move_up_arrow": Input(Action.MOVE_UP),
     "move_down_arrow": Input(Action.MOVE_DOWN),
     "discard": Input(Action.DISCARD),
-    "capture": Input(Action.CAPTURE)
+    "capture": Input(Action.CAPTURE),
+    "help": Input(Action.HELP)
 }
 
 class Keybinds:
