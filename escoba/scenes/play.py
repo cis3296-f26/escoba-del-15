@@ -4,11 +4,16 @@ from escoba.actions import Action, Input
 from escoba.core.cpu import choose_cpu_move
 from escoba.core.result import GameResult, RoundResult
 from escoba.core.rules import end_turn, is_legal_capture, new_game, play_card
-from escoba.graphics.board import board_items
+from escoba.graphics.board import board_items, table_layout
 from escoba.graphics.card_sprite import CardSprite
+from escoba.graphics.colors import Color
 from escoba.scenes.scene import Scene
 from escoba.ui.button import Button
 from escoba.ui.layer import Layer
+from escoba.ui.toast import Toast
+
+# seconds the CPU waits after the board settles, so each move can be read
+CPU_DELAY = 1
 
 # board focus is 2d (zone row + index), scene.py's _MOVE is 1d for modal buttons
 _MOVE = {
@@ -61,6 +66,8 @@ class PlayScene(Scene):
         self.table_sel = set()
         self.zone_focus = ZoneFocus("hand", 0)
         self.board = Layer()
+        self.toast = None
+        self.cpu_wait = 0.0
         self.add(self.board)
         self.sync()
 
@@ -120,9 +127,21 @@ class PlayScene(Scene):
             capture_on=self.legal_capture() is not None,
             show_buttons=not self.is_cpu_turn()))
 
+    def show_toast(self, name, escoba):
+        # one at a time: a newer move replaces the label still on screen
+        if self.toast:
+            self.elements.remove(self.toast)
+        key, color = ("toast_escoba", Color.YELLOW) if escoba else ("toast_capture", Color.WHITE)
+        x, y, _, _ = table_layout(self.ctx.surface)
+        self.toast = Toast(self.ctx.text(key, name=name), (x, y - 30), color)
+        self.add(self.toast)
+
     def play(self, card, capture):
         self.clear_selection()
+        player = self.game.players[self.game.turn]
         play_card(self.game, card, capture)
+        if capture:
+            self.show_toast(player.name, escoba=not self.game.table)
         result = end_turn(self.game)
         self.sync()
 
@@ -208,10 +227,17 @@ class PlayScene(Scene):
         return None
 
     def on_update(self, dt):
-        # CPU waits for travel so its plays stay readable
-        if self.is_cpu_turn() and self.board.idle:
-            return self.play(*choose_cpu_move(self.game))
-        return None
+        if self.toast and self.toast.done:
+            self.elements.remove(self.toast)
+            self.toast = None
+
+        # CPU waits for cards to settle, then CPU_DELAY more, so its plays stay readable
+        ready = self.is_cpu_turn() and self.board.idle
+        self.cpu_wait = self.cpu_wait + dt if ready else 0.0
+        if self.cpu_wait < CPU_DELAY:
+            return None
+        self.cpu_wait = 0.0
+        return self.play(*choose_cpu_move(self.game))
 
     def draw(self, surface, dt):
         if not self.is_cpu_turn():
