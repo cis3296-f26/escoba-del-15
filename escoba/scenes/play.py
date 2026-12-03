@@ -39,7 +39,7 @@ class ZoneFocus:
 
     def clamp(self, zones, lengths):
         if self.zone not in zones:
-            self.zone = zones[-1]
+            self.zone = "hand" if "hand" in zones else zones[-1]
 
         count = lengths[self.zone]
         self.index = 0 if count == 0 else max(0, min(self.index, count - 1))
@@ -83,12 +83,13 @@ class PlayScene(Scene):
         return self.game.player_states[self.game.current_player_id].hand
 
     def zones(self):
+        # top to bottom, as drawn: table, your hand, then the buttons under it
         rows = []
         if self.game.table:
             rows.append("table")
-        rows.append("buttons")
         if self.hand():
             rows.append("hand")
+        rows.append("buttons")
         return rows
 
     def zone_lengths(self):
