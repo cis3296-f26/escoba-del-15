@@ -39,7 +39,7 @@ class ZoneFocus:
 
     def clamp(self, zones, lengths):
         if self.zone not in zones:
-            self.zone = zones[-1]
+            self.zone = "hand" if "hand" in zones else zones[-1]
 
         count = lengths[self.zone]
         self.index = 0 if count == 0 else max(0, min(self.index, count - 1))
@@ -59,6 +59,8 @@ class ZoneFocus:
         self.index = index
 
 class PlayScene(Scene):
+    handles_escape = True
+
     def __init__(self, ctx, game=None):
         super().__init__(ctx)
         self.game = game if game is not None else new_game(ctx.players)
@@ -83,12 +85,13 @@ class PlayScene(Scene):
         return self.game.player_states[self.game.current_player_id].hand
 
     def zones(self):
+        # top to bottom, as drawn: table, your hand, then the buttons under it
         rows = []
         if self.game.table:
             rows.append("table")
-        rows.append("buttons")
         if self.hand():
             rows.append("hand")
+        rows.append("buttons")
         return rows
 
     def zone_lengths(self):
@@ -127,11 +130,10 @@ class PlayScene(Scene):
             capture_on=self.legal_capture() is not None,
             show_buttons=not self.is_cpu_turn()))
 
-    def show_toast(self, name, escoba):
+    def show_toast(self, key, name, color=Color.WHITE):
         # one at a time: a newer move replaces the label still on screen
         if self.toast:
             self.elements.remove(self.toast)
-        key, color = ("toast_escoba", Color.YELLOW) if escoba else ("toast_capture", Color.WHITE)
         x, y, _, _ = table_layout(self.ctx.surface)
         self.toast = Toast(self.ctx.text(key, name=name), (x, y - 30), color)
         self.add(self.toast)
@@ -140,8 +142,12 @@ class PlayScene(Scene):
         self.clear_selection()
         player = self.game.players[self.game.turn]
         play_card(self.game, card, capture)
-        if capture:
-            self.show_toast(player.name, escoba=not self.game.table)
+        if capture and not self.game.table:
+            self.show_toast("toast_escoba", player.name, Color.YELLOW)
+        elif capture:
+            self.show_toast("toast_capture", player.name)
+        elif player.is_cpu:
+            self.show_toast("toast_discard", player.name)
         result = end_turn(self.game)
         self.sync()
 
@@ -202,6 +208,12 @@ class PlayScene(Scene):
         return []
 
     def handle_input(self, bound: Input):
+        # Esc steps back: clear the selection first, otherwise pause
+        if bound.action == Action.QUIT:
+            if self.hand_i is None and not self.table_sel:
+                from escoba.scenes.overlays import PauseScene
+                return PauseScene(self)
+            bound = Input(Action.CANCEL)
         if self.is_cpu_turn():
             return None
 
@@ -220,6 +232,11 @@ class PlayScene(Scene):
             self.sync()
             return None
 
+        if bound.action == Action.CANCEL:
+            self.hand_i = None
+            self.table_sel = set()
+            self.sync()
+            return None
         if bound.action == Action.DISCARD:
             return self.try_discard()
         if bound.action == Action.CAPTURE:

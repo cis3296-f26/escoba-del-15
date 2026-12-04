@@ -13,6 +13,7 @@ class Action(Enum):
     MOVE_DOWN = "move_down"
     DISCARD = "discard"
     CAPTURE = "capture"
+    HELP = "help"
 
 @dataclass(frozen=True)
 class Input:
