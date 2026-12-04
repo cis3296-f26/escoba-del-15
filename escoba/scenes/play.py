@@ -71,7 +71,14 @@ class PlayScene(Scene):
         self.toast = None
         self.cpu_wait = 0.0
         self.add(self.board)
+        self.begin_round()
+
+    def begin_round(self):
+        self.clear_selection()
         self.sync()
+        if self.game.opening_escobas:
+            dealer = self.game.players[self.game.dealer]
+            self.show_toast("toast_opening_escoba", dealer.name, Color.YELLOW)
 
     def is_cpu_turn(self):
         return self.game.players[self.game.turn].is_cpu
@@ -123,12 +130,21 @@ class PlayScene(Scene):
             len(self.game.deck),
             hand_selected=hand_selected,
             table_selected=self.table_sel,
-            player_names=tuple(player.name for player in self.game.players),
+            player_names=self.hud_names(),
+            active_index=self.game.turn,
+            deck_label=ctx.text("hud_deck", n=len(self.game.deck)),
             discard_label=ctx.text("button_discard"),
             capture_label=ctx.text("button_capture"),
             discard_on=self.hand_i is not None,
             capture_on=self.legal_capture() is not None,
             show_buttons=not self.is_cpu_turn()))
+
+    def hud_names(self):
+        names = []
+        for player in self.game.players:
+            score = self.game.player_states[player.id].score
+            names.append(self.ctx.text("hud_player", name=player.name, score=score))
+        return names
 
     def show_toast(self, key, name, color=Color.WHITE):
         # one at a time: a newer move replaces the label still on screen

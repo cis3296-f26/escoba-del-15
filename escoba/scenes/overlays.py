@@ -115,8 +115,7 @@ class RoundOverScene(Scene):
     def on_input(self, bound: Input):
         if bound.action == Action.SELECT:
             start_round(self.play.game)
-            self.play.clear_selection()
-            self.play.sync()
+            self.play.begin_round()
             return self.play
         return None
 
@@ -168,8 +167,7 @@ class GameOverScene(Scene):
     def on_input(self, bound: Input):
         if bound.action == Action.SELECT:
             self.play.game = new_game(self.play.ctx.players)
-            self.play.clear_selection()
-            self.play.sync()
+            self.play.begin_round()
             return self.play
 
         if bound.action == Action.CANCEL:

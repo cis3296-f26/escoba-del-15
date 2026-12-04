@@ -5,8 +5,11 @@ from escoba.core.deck import Deck
 from escoba.core.game import Game
 from escoba.core.player import Player
 from escoba.core.rules import (
+    end_round,
     end_turn,
     find_captures,
+    new_game,
+    opening_escobas,
     play_card,
     score_round,
     score_round_breakdown,
@@ -211,7 +214,9 @@ def test_end_round_gives_table_to_last_capturer_and_scores():
     assert game.player_states[you.id].score == 4
     assert game.player_states[cpu.id].score == 0
 
-def test_start_round_resets_and_deals():
+def test_start_round_resets_and_deals(monkeypatch):
+    # a table worth 15 would be swept to the dealer, so pin one that isn't
+    rig_table(monkeypatch, [Card(Suit.OROS, 1), Card(Suit.COPAS, 1), Card(Suit.BASTOS, 1), Card(Suit.ESPADAS, 1)])
     game = make_game([], [])
     you = game.players[0]
     game.player_states[you.id].captured = [Card(Suit.OROS, 1)]
@@ -312,3 +317,81 @@ def test_breakdown_empty_round_is_all_zeros():
         assert entry.most_sevens == 0
         assert entry.velo == 0
         assert entry.escobas == 0
+
+def make_players(count):
+    return [Player(i, f"p{i}", is_cpu=i > 0) for i in range(count)]
+
+def test_first_round_is_led_by_seat_zero():
+    for count in (2, 3, 4):
+        game = new_game(make_players(count))
+        assert game.dealer == count - 1
+        assert game.turn == 0
+
+def test_dealer_and_leader_rotate_each_round():
+    for count in (2, 3):
+        game = new_game(make_players(count))
+        leaders = []
+        for _ in range(count + 1):
+            leaders.append(game.turn)
+            end_round(game)
+            start_round(game)
+        # leader advances one seat per round and wraps around
+        assert leaders == [i % count for i in range(count + 1)]
+
+def test_start_round_resets_turn_left_mid_rotation():
+    game = new_game(make_players(3))
+    game.turn = 2
+    start_round(game)
+    assert game.turn == (game.dealer + 1) % 3
+
+def rig_table(monkeypatch, table):
+    # start_round draws the table first, and draw() pops from the end
+    def shuffle(self, rng=random):
+        rest = [card for card in self.cards if card not in table]
+        self.cards = rest + list(reversed(table))
+        return self
+    monkeypatch.setattr(Deck, "shuffle", shuffle)
+
+def test_opening_escobas_counts():
+    c = Card
+    assert opening_escobas([c(Suit.OROS, 1), c(Suit.COPAS, 2), c(Suit.BASTOS, 5), c(Suit.ESPADAS, 7)]) == 1
+    # 9+6 and 9+6
+    assert opening_escobas([c(Suit.OROS, 11), c(Suit.COPAS, 6), c(Suit.BASTOS, 11), c(Suit.ESPADAS, 6)]) == 2
+    # sums to 30 but no pair makes 15 (10+10+8+2)
+    assert opening_escobas([c(Suit.OROS, 12), c(Suit.COPAS, 12), c(Suit.BASTOS, 10), c(Suit.ESPADAS, 2)]) == 0
+    assert opening_escobas([c(Suit.OROS, 1), c(Suit.COPAS, 1), c(Suit.BASTOS, 1), c(Suit.ESPADAS, 1)]) == 0
+
+def test_opening_table_of_15_goes_to_dealer(monkeypatch):
+    table = [Card(Suit.OROS, 1), Card(Suit.COPAS, 2), Card(Suit.BASTOS, 5), Card(Suit.ESPADAS, 7)]
+    rig_table(monkeypatch, table)
+
+    game = new_game(make_players(3))
+    dealer = game.players[game.dealer]
+    state = game.player_states[dealer.id]
+
+    assert game.table == []
+    assert game.opening_escobas == 1
+    assert state.escobas == 1
+    assert set(state.captured) == set(table)
+    assert game.last_capturer == dealer.id
+    # the dealer's hand is still dealt as usual
+    assert len(state.hand) == 3
+
+def test_opening_table_of_two_15s_is_two_escobas(monkeypatch):
+    table = [Card(Suit.OROS, 11), Card(Suit.COPAS, 6), Card(Suit.BASTOS, 11), Card(Suit.ESPADAS, 6)]
+    rig_table(monkeypatch, table)
+
+    game = new_game(make_players(2))
+
+    assert game.opening_escobas == 2
+    assert game.player_states[game.players[game.dealer].id].escobas == 2
+
+def test_normal_opening_table_stays_put(monkeypatch):
+    table = [Card(Suit.OROS, 1), Card(Suit.COPAS, 1), Card(Suit.BASTOS, 1), Card(Suit.ESPADAS, 1)]
+    rig_table(monkeypatch, table)
+
+    game = new_game(make_players(2))
+
+    assert game.table == table
+    assert game.opening_escobas == 0
+    assert game.last_capturer is None
