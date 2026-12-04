@@ -55,6 +55,7 @@ def start_round(game: Game) -> None:
     game.deck = Deck().shuffle()
     game.table = [game.deck.draw() for _ in range(4)]
     game.last_capturer = None
+    game.turn = (game.dealer + 1) % len(game.players)
 
     game.player_states = {
         player.id: PlayerState(score=game.player_states[player.id].score)
@@ -62,6 +63,29 @@ def start_round(game: Game) -> None:
     }
 
     deal_cards(game)
+
+    # if the dealt table adds up to 15, the dealer takes it as an escoba
+    game.opening_escobas = opening_escobas(game.table)
+    if game.opening_escobas > 0:
+        dealer_id = game.players[game.dealer].id
+        dealer_state = game.player_states[dealer_id]
+        dealer_state.captured.extend(game.table)
+        dealer_state.escobas += game.opening_escobas
+        game.last_capturer = dealer_id
+        game.table = []
+
+def opening_escobas(table: list[Card]) -> int:
+    total = sum(card.value for card in table)
+    if total == 15:
+        return 1
+
+    # two pairs that each add up to 15 count as two escobas
+    if total == 30:
+        for a, b in combinations(table, 2):
+            if a.value + b.value == 15:
+                return 2
+
+    return 0
 
 def new_game(players) -> Game:
     game = Game(players)
@@ -86,6 +110,8 @@ def end_round(game: Game) -> GameResult | RoundResult:
     breakdown = score_round_breakdown(game)
     for player, entry in zip(game.players, breakdown):
         game.player_states[player.id].score += entry.round_total
+
+    game.dealer = (game.dealer + 1) % len(game.players)
 
     finished = finish_game(game)
     if finished is not None:

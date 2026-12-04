@@ -1,6 +1,7 @@
 import pygame
 
 from escoba.actions import Action
+from escoba.graphics.colors import Color
 from escoba.graphics.card_sprite import CARD_HEIGHT, CARD_WIDTH, CardSprite, SELECT_LIFT
 from escoba.ui.button import Button
 from escoba.ui.label import Label
@@ -121,15 +122,16 @@ def _button_item(tag, rect, label, enabled, action):
 
     return tag, create, apply
 
-def _name_item(tag, text, midbottom):
+def _name_item(tag, text, midbottom, color=Color.WHITE):
     def create():
-        label = Label(text=text, midbottom=midbottom)
+        label = Label(text=text, midbottom=midbottom, color=color)
         label.tag = tag
         return label
 
     def apply(label: Label):
         label.text = text
         label.midbottom = midbottom
+        label.color = color
 
     return tag, create, apply
 
@@ -189,7 +191,8 @@ def _deck_items(deck_count, slot):
 def board_items(screen, table_cards, player_hands, player_captured, deck_count,
                 hand_selected=(), table_selected=(),
                 *, player_names=(), discard_label="", capture_label="",
-                discard_on=False, capture_on=False, show_buttons=False):
+                discard_on=False, capture_on=False, show_buttons=False,
+                active_index=None, deck_label=""):
     table_x, table_y, table_max_width, deck_x = table_layout(screen)
     deck_rect = pygame.Rect(deck_x, table_y, CARD_WIDTH, CARD_HEIGHT)
     seats = seat_layouts(screen, len(player_hands))
@@ -200,6 +203,9 @@ def board_items(screen, table_cards, player_hands, player_captured, deck_count,
         selected=table_selected, max_width=table_max_width, spawn_slot=deck_rect))
 
     items.extend(_deck_items(deck_count, deck_rect))
+    if deck_count and deck_label:
+        items.append(_name_item(
+            ("hud", "deck"), deck_label, (deck_rect.centerx, deck_rect.y - 6)))
 
     for player_index, seat in enumerate(seats):
         selected = hand_selected if player_index == 0 else ()
@@ -211,11 +217,21 @@ def board_items(screen, table_cards, player_hands, player_captured, deck_count,
             player_captured[player_index], seat["pile"], f"pile-{player_index}",
             face_up=seat["pile_face_up"]))
 
-        if player_index > 0 and player_index < len(player_names):
+        if player_index < len(player_names):
+            # your name goes above your pile, opponents' names above their hands
+            if player_index == 0:
+                position = (seat["pile"].centerx, seat["pile"].y - 6)
+            else:
+                position = (seat["hand_x"], seat["hand_y"] - 6)
+
+            # whoever's turn it is gets highlighted
+            if player_index == active_index:
+                color = Color.YELLOW
+            else:
+                color = Color.WHITE
+
             items.append(_name_item(
-                ("name", player_index),
-                player_names[player_index],
-                (seat["hand_x"], seat["hand_y"] - 6)))
+                ("name", player_index), player_names[player_index], position, color))
 
     if show_buttons:
         discard_rect, capture_rect = action_button_rects(screen)

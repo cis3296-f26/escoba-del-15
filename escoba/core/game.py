@@ -25,6 +25,9 @@ class Game:
 
         self.player_states = {player.id: PlayerState() for player in self.players}
         self.turn = 0
+        # the last seat deals first, so seat 0 plays first
+        self.dealer = len(self.players) - 1
+        self.opening_escobas = 0
         self.last_capturer: int | None = None
         self.deck = Deck().shuffle()
         self.table: list[Card] = []

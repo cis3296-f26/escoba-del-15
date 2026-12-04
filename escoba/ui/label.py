@@ -7,12 +7,13 @@ class Label(Element):
     # static content: text, image, or both
     def __init__(self, rect: pygame.Rect | None = None, *,
                  text: str | None = None, image=None, midbottom=None,
-                 selected=False, focusable=False, enabled=True):
+                 selected=False, focusable=False, enabled=True, color=Color.WHITE):
         super().__init__(rect, focusable=focusable, enabled=enabled)
         self.text = text
         self.image = image
         self.midbottom = midbottom
         self.selected = selected
+        self.color = color
 
     def place(self, slot: pygame.Rect, *, selected=False, lift=0,
               focusable=None, enabled=None, snap=False):
@@ -33,7 +34,7 @@ class Label(Element):
             surface.blit(self.image, self.rect.topleft)
 
         if self.text:
-            rendered = resources.text_font.render(self.text, True, Color.WHITE.value)
+            rendered = resources.text_font.render(self.text, True, self.color.value)
             if self.image is None and self.midbottom is not None:
                 self.rect = rendered.get_rect(midbottom=self.midbottom)
                 surface.blit(rendered, self.rect)
